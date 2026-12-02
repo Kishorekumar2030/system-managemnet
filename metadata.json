@@ -1,0 +1,6 @@
+{
+  "name": "Deepak Ghelot Plastics Shop",
+  "description": "Real-time Bilty, Party Khata, and Baqaya ledger tracking system for Deepak Ghelot Plastics Shop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

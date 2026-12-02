@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'shopName', 'datasetInitialized', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'shopName', 'datasetInitialized', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() <= 160
+        && data.shopName is string
+        && data.shopName.size() >= 1
+        && data.shopName.size() <= 120
+        && data.datasetInitialized is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParty(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'nameLower', 'pageNumber',
+          'phone', 'city', 'address', 'gstNo', 'transport',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'nameLower', 'pageNumber',
+          'phone', 'city', 'address', 'gstNo', 'transport',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.nameLower is string
+        && data.nameLower.size() >= 1
+        && data.nameLower.size() <= 100
+        && data.pageNumber is int
+        && data.pageNumber >= 1
+        && data.pageNumber <= 100000
+        && data.phone is string
+        && data.phone.size() <= 30
+        && data.city is string
+        && data.city.size() <= 80
+        && data.address is string
+        && data.address.size() <= 200
+        && data.gstNo is string
+        && data.gstNo.size() <= 30
+        && data.transport is string
+        && data.transport.size() <= 100
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBiltyEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'partyId', 'partyName', 'entryType', 'date',
+          'itemQty', 'biltyNo', 'billAmount', 'paidAmount', 'paidDate',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'partyId', 'partyName', 'entryType', 'date',
+          'itemQty', 'biltyNo', 'billAmount', 'paidAmount', 'paidDate',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.partyId is string
+        && isValidId(data.partyId)
+        && data.partyName is string
+        && data.partyName.size() >= 1
+        && data.partyName.size() <= 100
+        && data.entryType is string
+        && data.entryType in ['bilty', 'payment']
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.itemQty is string
+        && data.itemQty.size() >= 1
+        && data.itemQty.size() <= 120
+        && data.biltyNo is string
+        && data.biltyNo.size() <= 50
+        && (data.billAmount is int || data.billAmount is float)
+        && data.billAmount >= 0
+        && data.billAmount <= 100000000
+        && (data.paidAmount is int || data.paidAmount is float)
+        && data.paidAmount >= 0
+        && data.paidAmount <= 100000000
+        && data.paidDate is string
+        && data.paidDate.size() <= 10
+        && data.paidDate.matches('^(|\\d{4}-\\d{2}-\\d{2})$')
+        && data.notes is string
+        && data.notes.size() <= 250
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (PII Isolated - Owner Only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'shopName', 'datasetInitialized', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Parties Collection (Party Directory, Customer Details & Page Index)
+    match /parties/{partyId} {
+      allow get: if isSignedIn() && isValidId(partyId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(partyId)
+        && isValidParty(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(partyId)
+        && isValidParty(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'nameLower', 'pageNumber',
+          'phone', 'city', 'address', 'gstNo', 'transport',
+          'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(partyId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Bilties Collection (Bilty Dispatch & Payment Ledger Rows)
+    match /bilties/{biltyId} {
+      allow get: if isSignedIn() && isValidId(biltyId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(biltyId)
+        && isValidBiltyEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/parties/$(incoming().partyId))
+        && get(/databases/$(database)/documents/parties/$(incoming().partyId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(biltyId)
+        && isValidBiltyEntry(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/parties/$(incoming().partyId))
+        && get(/databases/$(database)/documents/parties/$(incoming().partyId)).data.ownerId == request.auth.uid
+        && (
+          // Action: Record Payment (Jama)
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'paidDate', 'notes', 'updatedAt'])
+          // Action: Edit Bilty / Ledger Line
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'partyId', 'partyName', 'entryType', 'date', 'itemQty',
+            'biltyNo', 'billAmount', 'paidAmount', 'paidDate', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(biltyId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Shopkeeper account profile and one-time dataset initialization flag isolated by user ID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the shopkeeper.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the authenticated shopkeeper.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the shopkeeper.",
+          "maxLength": 160
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Shop name displayed on ledger headers and printouts.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "datasetInitialized": {
+          "type": "boolean",
+          "description": "True once the one-time initial dataset setup has been completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "shopName", "datasetInitialized", "createdAt", "updatedAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "A customer/trading party in the shop ledger index with contact details and assigned page number.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the shopkeeper who owns this party ledger.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Party display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "nameLower": {
+          "type": "string",
+          "description": "Lowercase party name for normalized searching.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pageNumber": {
+          "type": "integer",
+          "description": "Ledger index page number for quick lookup."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer primary phone or WhatsApp number.",
+          "maxLength": 30
+        },
+        "city": {
+          "type": "string",
+          "description": "Customer city or station.",
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer shop or billing address.",
+          "maxLength": 200
+        },
+        "gstNo": {
+          "type": "string",
+          "description": "Customer GSTIN or tax registration number.",
+          "maxLength": 30
+        },
+        "transport": {
+          "type": "string",
+          "description": "Preferred transport / bilty carrier for this customer.",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional customer ledger notes.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the party was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the party was last updated."
+        }
+      },
+      "required": [
+        "ownerId", "name", "nameLower", "pageNumber",
+        "phone", "city", "address", "gstNo", "transport",
+        "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "BiltyEntry": {
+      "title": "BiltyEntry",
+      "description": "A single bilty dispatch or payment (jama) line item in a party's khata ledger.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the shopkeeper who owns this bilty record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partyId": {
+          "type": "string",
+          "description": "Document ID of the associated Party.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partyName": {
+          "type": "string",
+          "description": "Denormalized party name at time of entry.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "entryType": {
+          "type": "string",
+          "enum": ["bilty", "payment"],
+          "description": "Whether this row is a bilty dispatch bill or a standalone payment/jama."
+        },
+        "date": {
+          "type": "string",
+          "description": "Entry date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "itemQty": {
+          "type": "string",
+          "description": "Item and quantity summary (e.g. 06-BOX, 10-CTN, Jama Cash).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "biltyNo": {
+          "type": "string",
+          "description": "Transport bilty / LR number.",
+          "maxLength": 50
+        },
+        "billAmount": {
+          "type": "number",
+          "description": "Bill debit amount in INR."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Paid/Jama credit amount in INR."
+        },
+        "paidDate": {
+          "type": "string",
+          "description": "Optional payment date in YYYY-MM-DD format or empty string.",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional transport name or remarks.",
+          "maxLength": 250
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "partyId",
+        "partyName",
+        "entryType",
+        "date",
+        "itemQty",
+        "biltyNo",
+        "billAmount",
+        "paidAmount",
+        "paidDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Shopkeeper profile documents, strictly readable and writable only by the owning user."
+    },
+    "/parties/{partyId}": {
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "Party directory, contact details, and page number index owned by each shopkeeper."
+    },
+    "/bilties/{biltyId}": {
+      "schema": { "$ref": "#/entities/BiltyEntry" },
+      "description": "Bilty dispatch and payment ledger rows linked to a party and owned by the shopkeeper."
+    }
+  }
+}
